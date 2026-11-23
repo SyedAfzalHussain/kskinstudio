@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
 import { POPUP } from '@/data/homepage'
 import { CloseIcon, FacebookIcon, InstagramIcon, YoutubeIcon } from '@/components/ui/icons'
 import { SOCIAL_LINKS } from '@/data/navigation'
 
 const DISMISS_KEY = 'kskin.popup.dismissed'
 const SOCIAL_ICONS = [FacebookIcon, InstagramIcon, YoutubeIcon]
+const QUIET_PATHS = /^\/(login|auth|account|orders)(\/|$)/
 
 export default function NewsletterPopup() {
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState(false)
+  const pathname = usePathname()
 
   useEffect(() => {
     let dismissed = false
@@ -34,7 +37,8 @@ export default function NewsletterPopup() {
     }
   }
 
-  if (!open) return null
+  // Never cover the sign-in or order pages — it lands mid-typing on the email field.
+  if (!open || QUIET_PATHS.test(pathname)) return null
 
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center p-4">

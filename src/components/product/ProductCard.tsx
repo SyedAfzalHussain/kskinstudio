@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useUI } from '@/components/layout/UIProvider'
-import { useCart } from '@/lib/cart'
+import { useEnquiry } from '@/components/enquiry/EnquiryProvider'
 import { cdnImage, discountPercent, formatMoney, splitTitle } from '@/lib/format'
 import { EyeIcon } from '@/components/ui/icons'
 import type { Product } from '@/lib/types'
@@ -37,7 +37,7 @@ export default function ProductCard({
   sizes?: string
 }) {
   const { setQuickView } = useUI()
-  const { addLine } = useCart()
+  const { start } = useEnquiry()
   const { price, compareAt, sale, soldOut } = summarise(product)
 
   const primary = product.images[0]
@@ -76,7 +76,7 @@ export default function ProductCard({
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {soldOut ? (
             <span className="badge" style={{ background: 'var(--color-badge-soldout)' }}>
-              Sold out
+              On request
             </span>
           ) : null}
           {sale ? (
@@ -101,23 +101,15 @@ export default function ProductCard({
         </button>
 
         <div className="absolute inset-x-3 bottom-3 translate-y-2 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100">
-          {soldOut ? (
-            <Link href={`/products/${product.handle}`} className="btn btn--light btn--sm btn--full">
-              View product
-            </Link>
-          ) : singleVariant ? (
+          {singleVariant ? (
             <button
               type="button"
               onClick={() =>
-                addLine({
-                  variantId: singleVariant.id,
-                  productHandle: product.handle,
-                  quantity: 1,
-                })
+                start([{ handle: product.handle, variantId: singleVariant.id, quantity: 1 }])
               }
               className="btn btn--light btn--sm btn--full"
             >
-              Add to cart
+              Enquire on WhatsApp
             </button>
           ) : (
             <button

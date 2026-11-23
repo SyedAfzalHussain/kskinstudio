@@ -3,12 +3,15 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useCart } from '@/lib/cart'
+import { useEnquiry } from '@/components/enquiry/EnquiryProvider'
+import { WhatsappIcon } from '@/components/ui/icons'
 import { useCartDetails } from '@/lib/use-cart-details'
 import { cdnImage, formatMoney, splitTitle } from '@/lib/format'
 import QuantityStepper from '@/components/product/QuantityStepper'
 
 export default function CartView() {
   const { hydrated, updateQuantity, removeLine, clear } = useCart()
+  const { start } = useEnquiry()
   const { items, subtotal, savings } = useCartDetails()
 
   if (!hydrated) {
@@ -18,9 +21,9 @@ export default function CartView() {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-5 py-20 text-center">
-        <p className="t-h3">Your cart is empty</p>
+        <p className="t-h3">Your enquiry list is empty</p>
         <p className="max-w-sm text-(--color-fg-muted)">
-          Browse serums, sunscreens and gift sets — free shipping over Rs.2000.
+          Add the products you like, then send them to us on WhatsApp in one message.
         </p>
         <Link href="/collections/all" className="btn btn--primary btn--lg">
           Start shopping
@@ -95,13 +98,13 @@ export default function CartView() {
             onClick={clear}
             className="text-sm text-(--color-fg-muted) underline underline-offset-4"
           >
-            Clear cart
+            Clear list
           </button>
         </div>
       </div>
 
       <aside className="h-fit rounded-(--radius-block) bg-(--color-bg-secondary) p-6 lg:sticky lg:top-40">
-        <h2 className="t-h4">Order summary</h2>
+        <h2 className="t-h4">Your enquiry</h2>
         <dl className="mt-5 space-y-3 text-sm">
           <div className="flex justify-between">
             <dt className="text-(--color-fg-muted)">Subtotal</dt>
@@ -113,21 +116,27 @@ export default function CartView() {
               <dd>-{formatMoney(savings)}</dd>
             </div>
           ) : null}
-          <div className="flex justify-between">
-            <dt className="text-(--color-fg-muted)">Shipping</dt>
-            <dd>{subtotal >= 2000 ? 'Free' : 'Calculated at checkout'}</dd>
-          </div>
           <div className="flex justify-between border-t border-(--color-border) pt-3 text-base font-medium">
-            <dt>Total</dt>
+            <dt>Estimated total</dt>
             <dd>{formatMoney(subtotal)}</dd>
           </div>
         </dl>
 
-        <Link href="/checkout" className="btn btn--primary btn--lg btn--full mt-6">
-          Checkout
-        </Link>
+        <button
+          type="button"
+          onClick={() =>
+            start(
+              items.map(({ line }) => ({ handle: line.productHandle, variantId: line.variantId, quantity: line.quantity })),
+              clear,
+            )
+          }
+          className="btn btn--primary btn--lg btn--full mt-6 gap-2"
+        >
+          <WhatsappIcon className="h-5 w-5" />
+          Send enquiry on WhatsApp
+        </button>
         <p className="mt-3 text-center text-xs text-(--color-fg-muted)">
-          Taxes calculated at checkout
+          Nothing is charged. We confirm the final price and availability in the chat.
         </p>
       </aside>
     </div>

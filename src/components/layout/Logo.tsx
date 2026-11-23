@@ -2,7 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 
 const LOGO_SRC =
-  'https://www.thekskinstudio.com/cdn/shop/files/K_Skin_Studio.jpg?v=1780610391'
+  'https://cdn.shopify.com/s/files/1/0955/4526/2382/files/K_Skin_Studio.jpg?v=1780610391'
 
 /**
  * The source JPEG is a square with a lot of cream padding. Crop it to a

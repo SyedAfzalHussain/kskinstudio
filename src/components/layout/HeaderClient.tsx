@@ -71,7 +71,7 @@ export default function HeaderClient({
 
           <nav
             aria-label="Main"
-            className="hidden lg:flex lg:flex-wrap lg:justify-center lg:gap-x-7 lg:gap-y-1"
+            className="hidden lg:flex lg:flex-wrap lg:justify-center lg:gap-x-5 lg:gap-y-1 2xl:gap-x-7"
             onMouseEnter={cancelClose}
           >
             {menu.map((item) => {
@@ -88,7 +88,7 @@ export default function HeaderClient({
                   <Link
                     href={item.href}
                     aria-expanded={hasPanel ? openMenu === item.title : undefined}
-                    className="link-underline inline-flex items-center py-1 text-[0.9375rem] font-medium"
+                    className="link-underline inline-flex items-center whitespace-nowrap py-1 text-sm font-medium 2xl:text-[0.9375rem]"
                   >
                     {item.title}
                   </Link>
@@ -107,7 +107,7 @@ export default function HeaderClient({
             <button
               type="button"
               onClick={openCart}
-              aria-label={`Cart${hydrated && count ? `, ${count} items` : ''}`}
+              aria-label={`Enquiry list${hydrated && count ? `, ${count} items` : ''}`}
               className="relative p-2"
             >
               <BagIcon />

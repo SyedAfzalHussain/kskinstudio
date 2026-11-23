@@ -8,6 +8,8 @@ import CartDrawer from '@/components/layout/CartDrawer'
 import SearchDrawer from '@/components/layout/SearchDrawer'
 import NewsletterPopup from '@/components/layout/NewsletterPopup'
 import QuickView from '@/components/product/QuickView'
+import ChromeSwitch from '@/components/layout/ChromeSwitch'
+import { EnquiryProvider } from '@/components/enquiry/EnquiryProvider'
 import { UIProvider } from '@/components/layout/UIProvider'
 
 const dmSans = DM_Sans({
@@ -44,13 +46,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <CartProvider>
           <UIProvider>
-            <Header />
-            <main id="MainContent">{children}</main>
-            <Footer />
-            <CartDrawer />
-            <SearchDrawer />
-            <QuickView />
-            <NewsletterPopup />
+            <EnquiryProvider>
+              <ChromeSwitch
+                header={<Header />}
+                footer={<Footer />}
+                overlays={
+                  <>
+                    <CartDrawer />
+                    <SearchDrawer />
+                    <QuickView />
+                    <NewsletterPopup />
+                  </>
+                }
+              >
+                {children}
+              </ChromeSwitch>
+            </EnquiryProvider>
           </UIProvider>
         </CartProvider>
       </body>

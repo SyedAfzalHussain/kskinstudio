@@ -51,14 +51,51 @@ server components use the full catalog via `src/lib/catalog.ts`. Keep that split
 Images are served from the store's own Shopify CDN, allow-listed in
 `next.config.ts` and sized through `cdnImage()`. Nothing is copied into `public/`.
 
+## Orders, admin panel and customer portal
+
+Customers no longer check out on the site. They send an enquiry to WhatsApp, and the
+owner confirms price and availability in the chat. The site records everything:
+
+1. **Enquire.** "Enquire on WhatsApp" (or the enquiry list) asks for name + email, saves the
+   enquiry as `KS-1001`, `KS-1002`…, and opens WhatsApp with the items, estimate, ref and a tracking link.
+2. **Admin** (`/admin`): inbox of enquiries; edit items, final prices, quantities, availability,
+   delivery fee/discount, your costs and notes; **Confirm / Reject** / Ordered abroad / Arrived /
+   Delivered / Cancelled; record advance/balance/refund payments; full edit history.
+3. **Finance** (`/admin/finance`): revenue, cost, profit, cash received, amount still to collect,
+   per month, with CSV export. Only confirmed-and-later orders count as sales.
+4. **Customer portal** (`/account`, `/orders/KS-1001`): status progress, the owner's final price and
+   message, availability per item, payments and balance due. Costs and profit are never shown.
+
+**Sign-in is email-only, no passwords, no SMS.** An emailed one-time link (20 min, single use) signs
+the user in. Admins are the emails listed in `ADMIN_EMAILS`; everyone else is a customer who can
+only open their own orders.
+
+```bash
+cp .env.example .env.local     # then edit
+npm run dev
+```
+
+Locally no email account is needed: sign-in links print in the terminal and on the `/login` page.
+Sign in at `/login` as the address in `ADMIN_EMAILS` (dev default `admin@kskinstudio.local`).
+
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_EMAILS` | Comma-separated admin emails (required) |
+| `NEXT_PUBLIC_SITE_URL` | Public URL for links in emails / WhatsApp (required in production) |
+| `WHATSAPP_NUMBER` | Default WhatsApp number; Admin → Settings overrides it |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Real email delivery (free tier at resend.com) |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Hosted database for production (free tier at turso.tech) |
+
+Data lives in SQLite: `data/kskin.db` locally, Turso in production (same SQL). The schema is
+created automatically on first use. **Don't deploy to Vercel/serverless without Turso** — a local
+file doesn't persist there.
+
 ## Going live
 
-Three things are deliberately stubbed, because a static snapshot can't do them:
+Two things are deliberately stubbed, because a static snapshot can't do them:
 
-1. **Checkout** (`/checkout`) — create a cart with the Shopify Storefront API and
-   redirect to its `checkoutUrl`.
-2. **Accounts** (`/account`) — wire to Shopify customer accounts or your own auth.
-3. **Forms** — the newsletter and contact forms resolve optimistically in local
+1. **Checkout** — removed by design; `/checkout` redirects to the enquiry list.
+2. **Forms** — the newsletter and contact forms resolve optimistically in local
    state; point them at your ESP and inbox.
 
 For a genuinely live catalog, swap `src/lib/catalog.ts` for Storefront API calls.

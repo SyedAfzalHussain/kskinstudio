@@ -3,18 +3,16 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useCart } from '@/lib/cart'
+import { useEnquiry } from '@/components/enquiry/EnquiryProvider'
+import { WhatsappIcon } from '@/components/ui/icons'
 import { useCartDetails } from '@/lib/use-cart-details'
 import { formatMoney, cdnImage, splitTitle } from '@/lib/format'
 import { CloseIcon, MinusIcon, PlusIcon } from '@/components/ui/icons'
 
-const FREE_SHIPPING_THRESHOLD = 2000
-
 export default function CartDrawer() {
-  const { isOpen, closeCart, updateQuantity, removeLine, hydrated } = useCart()
+  const { isOpen, closeCart, updateQuantity, removeLine, clear, hydrated } = useCart()
+  const { start } = useEnquiry()
   const { items, subtotal } = useCartDetails()
-
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal)
-  const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)
 
   return (
     <>
@@ -28,43 +26,22 @@ export default function CartDrawer() {
       <aside
         role="dialog"
         aria-modal={isOpen}
-        aria-label="Cart"
+        aria-label="Enquiry list"
         className={`fixed inset-y-0 right-0 z-50 flex w-[92vw] max-w-md flex-col bg-(--color-bg) transition-transform duration-300 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         <div className="flex items-center justify-between border-b border-(--color-border) px-5 py-4">
-          <p className="t-h4">Cart</p>
+          <p className="t-h4">Enquiry list</p>
           <button type="button" onClick={closeCart} aria-label="Close cart" className="p-2">
             <CloseIcon />
           </button>
         </div>
 
-        {hydrated && items.length > 0 ? (
-          <div className="border-b border-(--color-border) px-5 py-4">
-            <p className="text-sm text-(--color-fg-muted)">
-              {remaining > 0 ? (
-                <>
-                  You&apos;re <strong className="text-(--color-fg)">{formatMoney(remaining)}</strong>{' '}
-                  away from free shipping
-                </>
-              ) : (
-                'Congratulations — you qualify for free shipping!'
-              )}
-            </p>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-(--color-field)">
-              <div
-                className="h-full rounded-full bg-black transition-[width] duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        ) : null}
-
         <div className="flex-1 overflow-y-auto px-5">
           {!hydrated ? null : items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-              <p className="text-(--color-fg-muted)">Your cart is empty</p>
+              <p className="text-(--color-fg-muted)">Your enquiry list is empty</p>
               <Link href="/collections/all" onClick={closeCart} className="btn btn--primary">
                 Start shopping
               </Link>
@@ -140,18 +117,29 @@ export default function CartDrawer() {
         {hydrated && items.length > 0 ? (
           <div className="space-y-3 border-t border-(--color-border) px-5 py-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-(--color-fg-muted)">Subtotal</span>
+              <span className="text-sm text-(--color-fg-muted)">Estimated total</span>
               <span className="t-h5">{formatMoney(subtotal)}</span>
             </div>
             <p className="text-xs text-(--color-fg-muted)">
-              Taxes and shipping calculated at checkout.
+              Final price and availability are confirmed with you on WhatsApp.
             </p>
             <Link href="/cart" onClick={closeCart} className="btn btn--secondary btn--full">
-              View cart
+              View list
             </Link>
-            <Link href="/checkout" onClick={closeCart} className="btn btn--primary btn--full">
-              Checkout
-            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                closeCart()
+                start(
+                  items.map(({ line }) => ({ handle: line.productHandle, variantId: line.variantId, quantity: line.quantity })),
+                  clear,
+                )
+              }}
+              className="btn btn--primary btn--full gap-2"
+            >
+              <WhatsappIcon className="h-5 w-5" />
+              Send enquiry on WhatsApp
+            </button>
           </div>
         ) : null}
       </aside>

@@ -1,6 +1,8 @@
 /** Section content for the home page, mirroring the live theme's section order. */
 
-const cdn = (file: string) => `https://www.thekskinstudio.com/cdn/shop/files/${file}`
+// Shopify's own CDN host: the store-domain `/cdn/shop/files/` path only works
+// while the domain points at Shopify, and it now points at this app.
+const cdn = (file: string) => `https://cdn.shopify.com/s/files/1/0955/4526/2382/files/${file}`
 
 export const ANNOUNCEMENTS = [
   '100% CLEAN, NON-IRRITATING',

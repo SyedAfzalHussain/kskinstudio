@@ -87,7 +87,7 @@ export const MAIN_MENU: NavItem[] = [
       },
     ],
     feature: {
-      image: 'https://www.thekskinstudio.com/cdn/shop/files/Untitled_design_12.png?v=1759785179',
+      image: 'https://cdn.shopify.com/s/files/1/0955/4526/2382/files/Untitled_design_12.png?v=1759785179',
       heading: 'Serums',
       caption: 'Targeted treatments for every concern',
       href: collection('serum-ampoule'),
@@ -144,7 +144,7 @@ export const MAIN_MENU: NavItem[] = [
       },
     ],
     feature: {
-      image: 'https://www.thekskinstudio.com/cdn/shop/files/lipstick-shade-of-red.jpg?v=1759922883',
+      image: 'https://cdn.shopify.com/s/files/1/0955/4526/2382/files/lipstick-shade-of-red.jpg?v=1759922883',
       heading: 'Show your Sparkle',
       caption: 'Lip shades made to be layered',
       href: collection('lip-makeup-2'),

@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useCart } from '@/lib/cart'
+import { useEnquiry } from '@/components/enquiry/EnquiryProvider'
+import { WhatsappIcon } from '@/components/ui/icons'
 import { useVariant } from '@/lib/use-variant'
 import { formatMoney, discountPercent } from '@/lib/format'
 import VariantPicker from './VariantPicker'
@@ -18,13 +20,14 @@ export default function AddToCart({
   onAdded?: () => void
 }) {
   const { addLine } = useCart()
+  const { start } = useEnquiry()
   const { selected, selectOption, variant, isValueAvailable } = useVariant(product)
   const [quantity, setQuantity] = useState(1)
 
   const price = variant?.price ?? Math.min(...product.variants.map((v) => v.price))
   const compareAt = variant?.compareAtPrice ?? null
   const off = discountPercent(price, compareAt)
-  const unavailable = !variant || !variant.available
+  const unavailable = !variant
 
   return (
     <div className="space-y-6">
@@ -49,8 +52,22 @@ export default function AddToCart({
         isValueAvailable={isValueAvailable}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        {showQuantity ? <QuantityStepper value={quantity} onChange={setQuantity} /> : null}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {showQuantity ? <QuantityStepper value={quantity} onChange={setQuantity} /> : null}
+          <button
+            type="button"
+            disabled={unavailable}
+            onClick={() => {
+              if (!variant) return
+              start([{ handle: product.handle, variantId: variant.id, quantity }], onAdded)
+            }}
+            className="btn btn--primary btn--lg flex-1 gap-2"
+          >
+            <WhatsappIcon className="h-5 w-5" />
+            Enquire on WhatsApp
+          </button>
+        </div>
         <button
           type="button"
           disabled={unavailable}
@@ -59,16 +76,16 @@ export default function AddToCart({
             addLine({ variantId: variant.id, productHandle: product.handle, quantity })
             onAdded?.()
           }}
-          className="btn btn--primary btn--lg flex-1"
+          className="btn btn--outline btn--full"
         >
-          {unavailable ? 'Sold out' : 'Add to cart'}
+          Add to enquiry list
         </button>
       </div>
 
       <p className="text-sm text-(--color-fg-muted)">
         {variant?.available
-          ? 'In stock — ships in 1–2 business days'
-          : 'Currently unavailable in this option'}
+          ? 'Final price and delivery are confirmed with you on WhatsApp.'
+          : "We'll order this in for you — price and timing are confirmed on WhatsApp."}
       </p>
     </div>
   )

@@ -9,12 +9,15 @@
     "lint": "eslint",
     "scrape": "node scripts/scrape.mjs && node scripts/build-lite-index.mjs",
     "index": "node scripts/build-lite-index.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:check": "node --env-file-if-exists=.env.local scripts/db-check.mjs"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "next": "16.3.7",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
