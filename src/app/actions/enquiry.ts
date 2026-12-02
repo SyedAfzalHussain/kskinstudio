@@ -1,9 +1,7 @@
 'use server'
 
 import { getProduct } from '@/lib/catalog'
-import { isEmail, normalizeEmail, createLoginToken, upsertUser } from '@/lib/server/auth'
-import { sendEmail } from '@/lib/server/email'
-import { enquiryMail } from '@/lib/server/mail-templates'
+import { isEmail, normalizeEmail, upsertUser } from '@/lib/server/auth'
 import { createOrder, type NewItem } from '@/lib/server/orders'
 import { allow } from '@/lib/server/ratelimit'
 import { clientIp, siteOrigin } from '@/lib/server/request'
@@ -20,7 +18,7 @@ export type EnquiryInput = {
 }
 
 export type EnquiryResult =
-  | { ok: true; ref: string; waUrl: string; emailed: boolean }
+  | { ok: true; ref: string; waUrl: string }
   | { ok: false; error: string }
 
 export async function submitEnquiry(input: EnquiryInput): Promise<EnquiryResult> {
@@ -67,18 +65,11 @@ export async function submitEnquiry(input: EnquiryInput): Promise<EnquiryResult>
   const trackUrl = `${origin}/orders/${ref}`
   const estimate = items.reduce((s, i) => s + i.price * i.qty, 0)
 
-  // Sign-in link that lands on the order; best-effort, never blocks the WhatsApp hand-off.
-  const raw = await createLoginToken(email, `/orders/${ref}`)
-  const mail = await sendEmail({
-    to: email,
-    ...enquiryMail(ref, `${origin}/auth/verify?token=${encodeURIComponent(raw)}`),
-  })
-
   const text = enquiryMessage({
     ref,
     lines: items.map((i) => ({ title: i.title, variantTitle: i.variantTitle, qty: i.qty, price: i.price })),
     estimate,
     trackUrl,
   })
-  return { ok: true, ref, waUrl: waLink(await whatsappNumber(), text), emailed: mail.delivered }
+  return { ok: true, ref, waUrl: waLink(await whatsappNumber(), text) }
 }

@@ -1,57 +1,94 @@
 'use client'
 
-import { useActionState } from 'react'
-import { requestLoginLink, type LoginState } from '@/app/actions/auth'
+import { useActionState, useState } from 'react'
+import { authenticate, type LoginState } from '@/app/actions/auth'
 
-export default function LoginForm({ next, expired }: { next?: string; expired?: boolean }) {
-  const [state, action, pending] = useActionState<LoginState, FormData>(requestLoginLink, undefined)
-
-  if (state?.ok) {
-    return (
-      <div className="rounded-(--radius-block) bg-(--color-bg-secondary) p-6 text-left">
-        <p className="font-medium">Check your email</p>
-        <p className="mt-2 text-sm text-(--color-fg-muted)">
-          If <strong className="text-(--color-fg)">{state.email}</strong> is valid, a sign-in link is on its way. It
-          works once and expires in 20 minutes.
-        </p>
-        {state.devLink ? (
-          <div className="mt-4 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-medium">Dev mode — no email provider configured</p>
-            <a href={state.devLink} className="mt-1 block break-all underline">
-              Open sign-in link
-            </a>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
+export default function LoginForm({ next, forgotHref }: { next?: string; forgotHref: string }) {
+  const [state, action, pending] = useActionState<LoginState, FormData>(authenticate, undefined)
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const register = mode === 'register'
 
   return (
-    <form action={action} className="space-y-3 text-left">
-      <input type="hidden" name="next" value={next ?? ''} />
-      <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-        <label>
-          Website
-          <input name="website" tabIndex={-1} autoComplete="off" />
-        </label>
+    <div className="text-left">
+      <div role="tablist" className="mb-6 grid grid-cols-2 rounded-full bg-(--color-bg-secondary) p-1 text-sm">
+        {(['login', 'register'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`rounded-full py-2 transition-colors ${mode === m ? 'bg-(--color-bg) font-medium shadow-sm' : 'text-(--color-fg-muted)'}`}
+          >
+            {m === 'login' ? 'Sign in' : 'Create account'}
+          </button>
+        ))}
       </div>
-      {expired ? (
-        <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          That link has expired or was already used. Enter your email for a new one.
-        </p>
-      ) : null}
-      <label className="block">
-        <span className="mb-1 block text-sm">Email</span>
-        <input name="email" type="email" required autoComplete="email" className="field" placeholder="you@example.com" />
-      </label>
-      {state?.error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {state.error}
-        </p>
-      ) : null}
-      <button type="submit" disabled={pending} className="btn btn--primary btn--lg btn--full">
-        {pending ? 'Sending…' : 'Email me a sign-in link'}
-      </button>
-    </form>
+
+      <form action={action} className="space-y-3">
+        <input type="hidden" name="next" value={next ?? ''} />
+        <input type="hidden" name="mode" value={mode} />
+        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+          <label>
+            Website
+            <input name="website" tabIndex={-1} autoComplete="off" />
+          </label>
+        </div>
+
+        {register ? (
+          <label className="block">
+            <span className="mb-1 block text-sm">Name</span>
+            <input name="name" required autoComplete="name" className="field" placeholder="Your name" />
+          </label>
+        ) : null}
+        <label className="block">
+          <span className="mb-1 block text-sm">Email</span>
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            defaultValue={state?.email}
+            className="field"
+            placeholder="you@example.com"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm">Password</span>
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={6}
+            autoComplete={register ? 'new-password' : 'current-password'}
+            className="field"
+            placeholder={register ? 'At least 6 characters' : 'Your password'}
+          />
+        </label>
+
+        {state?.error ? (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {state.error}
+          </p>
+        ) : null}
+
+        <button type="submit" disabled={pending} className="btn btn--primary btn--lg btn--full">
+          {pending ? 'Please wait…' : register ? 'Create account' : 'Sign in'}
+        </button>
+      </form>
+
+      <p className="mt-4 text-center text-sm text-(--color-fg-muted)">
+        {register ? (
+          'Already sent us an enquiry? Use the same email to see it in your account.'
+        ) : (
+          <>
+            Forgot your password?{' '}
+            <a href={forgotHref} target="_blank" rel="noreferrer noopener" className="underline">
+              Message us on WhatsApp
+            </a>
+          </>
+        )}
+      </p>
+    </div>
   )
 }

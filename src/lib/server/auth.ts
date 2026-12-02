@@ -1,5 +1,6 @@
 import 'server-only'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -9,21 +10,39 @@ export type User = { id: number; email: string; name: string; role: 'customer' |
 
 const COOKIE = 'ks_session'
 const SESSION_DAYS = 30
-const LOGIN_MINUTES = 20
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 const token = () => randomBytes(32).toString('base64url')
 const addMs = (ms: number) => new Date(Date.now() + ms).toISOString()
+const scrypt = promisify(scryptCb) as (pw: string, salt: string, len: number) => Promise<Buffer>
 
 export const normalizeEmail = (e: string) => e.trim().toLowerCase()
 export const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254
 
-export function adminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS ?? '')
-    .split(',')
-    .map(normalizeEmail)
-    .filter(Boolean)
+/** The one admin account. Signing in with this email (and ADMIN_PASSWORD) opens /admin. */
+export function adminEmail(): string {
+  return normalizeEmail(process.env.ADMIN_EMAIL ?? '')
 }
+
+export const isAdminEmail = (e: string) => Boolean(adminEmail()) && normalizeEmail(e) === adminEmail()
+
+export const MIN_PASSWORD = 6
+
+/** `salt:hash`, both hex. scrypt is built into Node, so no extra dependency. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex')
+  return `${salt}:${(await scrypt(password, salt, 32)).toString('hex')}`
+}
+
+async function checkPassword(password: string, stored: string): Promise<boolean> {
+  const [salt, hash] = stored.split(':')
+  if (!salt || !hash) return false
+  const expected = Buffer.from(hash, 'hex')
+  const actual = await scrypt(password, salt, expected.length)
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
+}
+
+const sameSecret = (a: string, b: string) => timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)))
 
 /** Only same-site relative paths; blocks open redirects like //evil.com. */
 export function safeNext(next: string | null | undefined): string | null {
@@ -31,11 +50,11 @@ export function safeNext(next: string | null | undefined): string | null {
   return next
 }
 
-/** Creates the user if needed. Admin role always follows ADMIN_EMAILS. */
+/** Creates the user if needed. Admin role always follows ADMIN_EMAIL. */
 export async function upsertUser(email: string, name = ''): Promise<User> {
   const c = await db()
   const e = normalizeEmail(email)
-  const role = adminEmails().includes(e) ? 'admin' : 'customer'
+  const role = isAdminEmail(e) ? 'admin' : 'customer'
   await c.execute({
     sql: `INSERT INTO users (email, name, role, created_at) VALUES (?, ?, ?, ?)
           ON CONFLICT(email) DO UPDATE SET role = excluded.role,
@@ -47,29 +66,45 @@ export async function upsertUser(email: string, name = ''): Promise<User> {
   return user
 }
 
-/** Returns the raw token to embed in the emailed link. Only its hash is stored. */
-export async function createLoginToken(email: string, next?: string | null): Promise<string> {
+export type AuthResult = { user: User } | { error: string }
+
+/** Admin checks against ADMIN_PASSWORD; everyone else against their stored hash. */
+export async function verifyLogin(email: string, password: string): Promise<AuthResult> {
+  const e = normalizeEmail(email)
+  const wrong = { error: 'Wrong email or password.' }
+  if (isAdminEmail(e)) {
+    const secret = process.env.ADMIN_PASSWORD ?? ''
+    if (!secret) return { error: 'Admin password is not set on the server (ADMIN_PASSWORD).' }
+    return sameSecret(password, secret) ? { user: await upsertUser(e) } : wrong
+  }
   const c = await db()
-  const raw = token()
-  await c.execute({
-    sql: 'INSERT INTO login_tokens (token_hash, email, next, expires_at) VALUES (?, ?, ?, ?)',
-    args: [sha256(raw), normalizeEmail(email), safeNext(next), addMs(LOGIN_MINUTES * 60_000)],
-  })
-  return raw
+  const row = firstOf<User & { password_hash: string }>(
+    await c.execute({ sql: 'SELECT id, email, name, role, password_hash FROM users WHERE email = ?', args: [e] }),
+  )
+  if (!row?.password_hash || !(await checkPassword(password, row.password_hash))) return wrong
+  return { user: { id: row.id, email: row.email, name: row.name, role: 'customer' } }
 }
 
-/** Single-use. Returns null if unknown, expired or already used. */
-export async function consumeLoginToken(raw: string): Promise<{ email: string; next: string | null } | null> {
+/**
+ * Customers who already sent an enquiry have a row with no password yet, so
+ * signing up just sets one and their past orders appear.
+ */
+export async function registerUser(name: string, email: string, password: string): Promise<AuthResult> {
+  const e = normalizeEmail(email)
+  if (isAdminEmail(e)) return { error: 'This email is reserved. Use Sign in instead.' }
   const c = await db()
-  const hash = sha256(raw)
-  const res = await c.execute({
-    sql: `UPDATE login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
-          RETURNING email, next`,
-    args: [nowIso(), hash, nowIso()],
-  })
-  const row = res.rows[0]
-  if (!row) return null
-  return { email: row.email as string, next: (row.next as string | null) ?? null }
+  const existing = firstOf<{ password_hash: string }>(
+    await c.execute({ sql: 'SELECT password_hash FROM users WHERE email = ?', args: [e] }),
+  )
+  if (existing?.password_hash) return { error: 'An account with this email already exists. Sign in instead.' }
+  const user = await upsertUser(e, name)
+  await setPassword(user.id, password)
+  return { user }
+}
+
+export async function setPassword(userId: number, password: string): Promise<void> {
+  const c = await db()
+  await c.execute({ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [await hashPassword(password), userId] })
 }
 
 export async function startSession(userId: number): Promise<void> {
@@ -113,8 +148,8 @@ export const getUser = cache(async (): Promise<User | null> => {
     }),
   )
   if (!user) return null
-  // Role is always derived from the env list, so removing an admin takes effect immediately.
-  return { ...user, role: adminEmails().includes(user.email) ? 'admin' : 'customer' }
+  // Role is always derived from ADMIN_EMAIL, so changing it takes effect immediately.
+  return { ...user, role: isAdminEmail(user.email) ? 'admin' : 'customer' }
 })
 
 export async function requireUser(next: string): Promise<User> {

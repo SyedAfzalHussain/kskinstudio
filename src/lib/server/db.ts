@@ -4,9 +4,9 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 
 /**
- * One SQLite-compatible database. Locally it's a file under ./data; in
- * production point TURSO_DATABASE_URL / TURSO_AUTH_TOKEN at a free Turso DB
- * (same SQL, no code change).
+ * One SQLite-compatible database. Locally it's a file under ./data. Vercel has
+ * no lasting disk, so there add Turso from the project's Storage tab — it sets
+ * TURSO_DATABASE_URL / TURSO_AUTH_TOKEN itself (same SQL, no code change).
  */
 let client: Client | null = null
 let ready: Promise<void> | null = null
@@ -16,6 +16,8 @@ function connect(): Client {
   const url = process.env.TURSO_DATABASE_URL
   if (url) {
     client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN })
+  } else if (process.env.VERCEL) {
+    throw new Error('No database connected. In Vercel open Storage → Create Database → Turso, connect it to this project, then redeploy.')
   } else {
     const dir = path.join(process.cwd(), 'data')
     mkdirSync(dir, { recursive: true })
@@ -30,14 +32,8 @@ const SCHEMA = [
     email TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'customer',
+    password_hash TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS login_tokens (
-    token_hash TEXT PRIMARY KEY,
-    email TEXT NOT NULL,
-    next TEXT,
-    expires_at TEXT NOT NULL,
-    used_at TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -107,9 +103,23 @@ const SCHEMA = [
 
 export async function db(): Promise<Client> {
   const c = connect()
-  ready ??= c.batch(SCHEMA.map((sql) => ({ sql, args: [] })), 'write').then(() => undefined)
+  ready ??= c
+    .batch(SCHEMA.map((sql) => ({ sql, args: [] })), 'write')
+    .then(() => migrate(c))
+    .catch((err) => {
+      ready = null // let the next request retry instead of caching the failure
+      throw err
+    })
   await ready
   return c
+}
+
+/** Columns added after the first release; CREATE TABLE IF NOT EXISTS won't add them to old databases. */
+async function migrate(c: Client): Promise<void> {
+  const cols = (await c.execute('PRAGMA table_info(users)')).rows.map((r) => r.name)
+  if (!cols.includes('password_hash')) {
+    await c.execute(`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`)
+  }
 }
 
 /** libsql rows are array-like; spread them into plain objects. */

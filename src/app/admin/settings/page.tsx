@@ -2,8 +2,7 @@ import type { Metadata } from 'next'
 import Flash from '@/components/admin/Flash'
 import SubmitButton from '@/components/admin/SubmitButton'
 import { saveSettings } from '@/app/actions/admin'
-import { adminEmails, requireAdmin } from '@/lib/server/auth'
-import { emailConfigured } from '@/lib/server/email'
+import { adminEmail, requireAdmin } from '@/lib/server/auth'
 import { whatsappNumber } from '@/lib/server/settings'
 
 export const metadata: Metadata = { title: 'Settings' }
@@ -12,7 +11,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   await requireAdmin()
   const { msg } = await searchParams
   const number = await whatsappNumber()
-  const admins = adminEmails()
+  const admin = adminEmail()
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -32,11 +31,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="rounded-(--radius-block) bg-(--color-bg) p-5 text-sm">
         <h2 className="mb-3 font-medium">System</h2>
         <dl className="space-y-2">
-          <div className="flex justify-between gap-4"><dt className="text-(--color-fg-muted)">Admin emails</dt><dd className="text-right">{admins.length ? admins.join(', ') : 'none — set ADMIN_EMAILS'}</dd></div>
-          <div className="flex justify-between gap-4"><dt className="text-(--color-fg-muted)">Email sending</dt><dd>{emailConfigured() ? 'Resend connected' : 'Not configured — links print to the server console (dev only)'}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-(--color-fg-muted)">Admin email</dt><dd className="text-right">{admin || 'none — set ADMIN_EMAIL'}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-(--color-fg-muted)">New-enquiry emails</dt><dd className="text-right">{process.env.NEXT_PUBLIC_WEB3FORMS_KEY ? 'Web3Forms connected' : 'Off — set NEXT_PUBLIC_WEB3FORMS_KEY'}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-(--color-fg-muted)">Database</dt><dd>{process.env.TURSO_DATABASE_URL ? 'Turso (hosted)' : 'Local file (data/kskin.db)'}</dd></div>
         </dl>
-        <p className="mt-4 text-xs text-(--color-fg-muted)">Admin emails, the email provider and the database are set in environment variables — see the README.</p>
+        <p className="mt-4 text-xs text-(--color-fg-muted)">The admin login, Web3Forms key and database are set in environment variables — see the README.</p>
       </section>
     </div>
   )

@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { submitEnquiry } from '@/app/actions/enquiry'
 import { getLiteProduct } from '@/lib/catalog-lite'
 import { cdnImage, formatMoney, splitTitle } from '@/lib/format'
+import { notifyOwner } from '@/lib/web3forms'
 import { WhatsappIcon, CloseIcon } from '@/components/ui/icons'
 import type { EnquiryLine } from './EnquiryProvider'
 
@@ -33,7 +34,7 @@ export default function EnquiryModal({
 }) {
   const [saved] = useState<Saved>(() => (typeof window === 'undefined' ? { name: '', email: '', phone: '' } : readSaved()))
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ ref: string; waUrl: string; emailed: boolean } | null>(null)
+  const [result, setResult] = useState<{ ref: string; waUrl: string } | null>(null)
   const [pending, startTransition] = useTransition()
 
   useEffect(() => {
@@ -80,7 +81,17 @@ export default function EnquiryModal({
       }
       if (tab) tab.location.href = res.waUrl
       else window.location.href = res.waUrl
-      setResult({ ref: res.ref, waUrl: res.waUrl, emailed: res.emailed })
+      setResult({ ref: res.ref, waUrl: res.waUrl })
+      notifyOwner(`New enquiry ${res.ref}`, {
+        Ref: res.ref,
+        Name: String(formData.get('name') ?? ''),
+        Email: String(formData.get('email') ?? ''),
+        Phone: String(formData.get('phone') ?? '') || '—',
+        Items: rows
+          .map((r) => `${splitTitle(r.product.title).name} × ${r.line.quantity} — ${formatMoney(r.variant.price * r.line.quantity)}`)
+          .join('\n'),
+        Estimate: formatMoney(estimate),
+      })
       onDone()
     })
   }
@@ -117,9 +128,7 @@ export default function EnquiryModal({
               Open WhatsApp again
             </a>
             <p className="mt-5 text-sm text-(--color-fg-muted)">
-              {result.emailed
-                ? 'We emailed you a link to track this enquiry.'
-                : 'You can track this enquiry any time from your account (sign in with your email).'}
+              Track it any time: create an account with the same email under My account.
             </p>
             <button type="button" onClick={onClose} className="link-underline mt-4 text-sm font-medium">
               Keep browsing

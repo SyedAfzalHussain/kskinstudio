@@ -2,51 +2,46 @@
 
 import { redirect } from 'next/navigation'
 import {
-  consumeLoginToken,
-  createLoginToken,
   endSession,
   isEmail,
+  MIN_PASSWORD,
   normalizeEmail,
+  registerUser,
   safeNext,
   startSession,
-  upsertUser,
+  verifyLogin,
+  type AuthResult,
 } from '@/lib/server/auth'
-import { sendEmail } from '@/lib/server/email'
-import { loginMail } from '@/lib/server/mail-templates'
 import { allow } from '@/lib/server/ratelimit'
-import { clientIp, siteOrigin } from '@/lib/server/request'
+import { clientIp } from '@/lib/server/request'
 
-export type LoginState = { ok?: boolean; error?: string; email?: string; devLink?: string } | undefined
+export type LoginState = { error?: string; email?: string } | undefined
 
-export async function requestLoginLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
+export async function authenticate(_prev: LoginState, formData: FormData): Promise<LoginState> {
   // Honeypot: real users never fill this.
-  if (String(formData.get('website') ?? '')) return { ok: true }
+  if (String(formData.get('website') ?? '')) return { error: 'Something went wrong. Please try again.' }
 
+  const mode = formData.get('mode') === 'register' ? 'register' : 'login'
   const email = normalizeEmail(String(formData.get('email') ?? ''))
-  if (!isEmail(email)) return { error: 'Enter a valid email address.' }
+  const password = String(formData.get('password') ?? '')
+  const name = String(formData.get('name') ?? '').trim().slice(0, 80)
+  if (!isEmail(email)) return { error: 'Enter a valid email address.', email }
+  if (password.length < MIN_PASSWORD || password.length > 200) {
+    return { error: `Password must be at least ${MIN_PASSWORD} characters.`, email }
+  }
+  if (mode === 'register' && name.length < 2) return { error: 'Please enter your name.', email }
 
+  // Slows down password guessing without locking real users out for long.
   const ip = await clientIp()
-  const ok = (await allow(`login:email:${email}`, 5, 3600)) && (await allow(`login:ip:${ip}`, 20, 3600))
-  if (!ok) return { error: 'Too many sign-in requests. Please try again in an hour.' }
+  const ok = (await allow(`auth:email:${email}`, 10, 900)) && (await allow(`auth:ip:${ip}`, 30, 900))
+  if (!ok) return { error: 'Too many attempts. Please wait 15 minutes and try again.', email }
 
-  const next = safeNext(String(formData.get('next') ?? ''))
-  const raw = await createLoginToken(email, next)
-  const link = `${await siteOrigin()}/auth/verify?token=${encodeURIComponent(raw)}`
-  const mail = await sendEmail({ to: email, ...loginMail(link) })
+  const result: AuthResult =
+    mode === 'register' ? await registerUser(name, email, password) : await verifyLogin(email, password)
+  if ('error' in result) return { error: result.error, email }
 
-  if (mail.error) return { error: "We couldn't send the email right now. Please try again shortly." }
-  // Same response whether or not the account exists. In local dev, surface the link so no mail account is needed.
-  return { ok: true, email, devLink: mail.provider === 'console' && process.env.NODE_ENV !== 'production' ? link : undefined }
-}
-
-export async function completeLogin(formData: FormData): Promise<void> {
-  const raw = String(formData.get('token') ?? '')
-  const used = raw ? await consumeLoginToken(raw) : null
-  if (!used) redirect('/login?error=expired')
-
-  const user = await upsertUser(used.email)
-  await startSession(user.id)
-  redirect(used.next ?? (user.role === 'admin' ? '/admin' : '/account'))
+  await startSession(result.user.id)
+  redirect(safeNext(String(formData.get('next') ?? '')) ?? (result.user.role === 'admin' ? '/admin' : '/account'))
 }
 
 export async function logout(): Promise<void> {

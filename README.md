@@ -66,29 +66,34 @@ owner confirms price and availability in the chat. The site records everything:
 4. **Customer portal** (`/account`, `/orders/KS-1001`): status progress, the owner's final price and
    message, availability per item, payments and balance due. Costs and profit are never shown.
 
-**Sign-in is email-only, no passwords, no SMS.** An emailed one-time link (20 min, single use) signs
-the user in. Admins are the emails listed in `ADMIN_EMAILS`; everyone else is a customer who can
-only open their own orders.
+**Sign-in is email + password, no SMS, no emails sent to customers.** Signing in with
+`ADMIN_EMAIL` + `ADMIN_PASSWORD` opens `/admin`; everyone else creates an account with their own
+password and lands on `/account`, where they only see their own orders. A customer who forgets
+their password asks on WhatsApp; the admin sets a new one on the order page (Customer access).
+Each new enquiry also emails the owner through Web3Forms (optional).
 
 ```bash
 cp .env.example .env.local     # then edit
 npm run dev
 ```
 
-Locally no email account is needed: sign-in links print in the terminal and on the `/login` page.
-Sign in at `/login` as the address in `ADMIN_EMAILS` (dev default `admin@kskinstudio.local`).
+Sign in at `/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env.local` to open the admin.
 
 | Variable | Purpose |
 | --- | --- |
-| `ADMIN_EMAILS` | Comma-separated admin emails (required) |
-| `NEXT_PUBLIC_SITE_URL` | Public URL for links in emails / WhatsApp (required in production) |
+| `ADMIN_EMAIL` | The one admin login (required) |
+| `ADMIN_PASSWORD` | Its password (required) |
+| `NEXT_PUBLIC_SITE_URL` | Public URL for the tracking link in WhatsApp messages |
 | `WHATSAPP_NUMBER` | Default WhatsApp number; Admin → Settings overrides it |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Real email delivery (free tier at resend.com) |
-| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Hosted database for production (free tier at turso.tech) |
+| `NEXT_PUBLIC_WEB3FORMS_KEY` | Optional: email the owner on each new enquiry (web3forms.com access key) |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Database on Vercel — set automatically, see below |
 
-Data lives in SQLite: `data/kskin.db` locally, Turso in production (same SQL). The schema is
-created automatically on first use. **Don't deploy to Vercel/serverless without Turso** — a local
-file doesn't persist there.
+Data lives in SQLite: `data/kskin.db` locally. The schema is created automatically on first use.
+
+**On Vercel** there is no lasting disk, so a file database would be wiped. Add one in two clicks:
+Vercel project → **Storage** → **Create Database** → **Turso** → connect to this project. Vercel
+adds `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` itself; redeploy and it works (same SQL, no code
+change).
 
 ## Going live
 

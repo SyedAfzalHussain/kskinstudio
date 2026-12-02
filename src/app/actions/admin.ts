@@ -2,10 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { createLoginToken, isEmail, normalizeEmail, requireAdmin, upsertUser } from '@/lib/server/auth'
+import { isEmail, MIN_PASSWORD, normalizeEmail, requireAdmin, setPassword, upsertUser } from '@/lib/server/auth'
 import { db, nowIso } from '@/lib/server/db'
-import { sendEmail } from '@/lib/server/email'
-import { statusMail } from '@/lib/server/mail-templates'
 import {
   addEvent,
   getOrderBundle,
@@ -13,19 +11,14 @@ import {
   type ItemRow,
   type OrderBundle,
 } from '@/lib/server/orders'
-import { siteOrigin } from '@/lib/server/request'
 import { normalizePhone, setSetting } from '@/lib/server/settings'
 import {
   STATUS_META,
   isAvailability,
   isPaymentKind,
   isStatus,
-  type OrderStatus,
 } from '@/lib/order-meta'
 import { formatMoney } from '@/lib/format'
-
-/** Statuses the customer is emailed about. */
-const NOTIFY: OrderStatus[] = ['confirmed', 'rejected', 'ordered_abroad', 'arrived', 'delivered', 'cancelled']
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? '').trim().slice(0, max)
 
@@ -159,17 +152,7 @@ export async function setStatus(ref: string, status: string, formData: FormData)
     `${STATUS_META[order.status].label} → ${STATUS_META[status].label}${reason ? ` — ${reason}` : ''}`,
   )
 
-  let emailed = ''
-  if (NOTIFY.includes(status) && formData.get('silent') !== 'on') {
-    const origin = await siteOrigin()
-    const raw = await createLoginToken(order.customer_email, `/orders/${ref}`)
-    const res = await sendEmail({
-      to: order.customer_email,
-      ...statusMail(ref, status, customerNote, `${origin}/auth/verify?token=${encodeURIComponent(raw)}`),
-    })
-    emailed = res.delivered ? ' · customer emailed' : res.provider === 'console' ? ' · email logged (dev)' : ' · email failed'
-  }
-  done(ref, `Status set to ${STATUS_META[status].label}${emailed}`)
+  done(ref, `Status set to ${STATUS_META[status].label}`)
 }
 
 export async function addPayment(ref: string, formData: FormData): Promise<void> {
@@ -238,17 +221,17 @@ export async function removeItem(ref: string, itemId: number): Promise<void> {
   done(ref, items.length <= 1 ? 'An order needs at least one item — reject it instead' : 'Item not found')
 }
 
-export async function resendLink(ref: string): Promise<void> {
+/** No email reset on this site: the customer asks on WhatsApp and the admin sets a new password here. */
+export async function resetCustomerPassword(ref: string, formData: FormData): Promise<void> {
   const admin = await requireAdmin()
   const { order } = await load(ref)
-  const origin = await siteOrigin()
-  const raw = await createLoginToken(order.customer_email, `/orders/${ref}`)
-  const res = await sendEmail({
-    to: order.customer_email,
-    ...statusMail(ref, order.status, order.customer_note, `${origin}/auth/verify?token=${encodeURIComponent(raw)}`),
-  })
-  await addEvent(order.id, admin.email, 'email', 'Sent portal link to customer')
-  done(ref, res.delivered ? 'Link emailed to customer' : res.provider === 'console' ? 'Email logged (dev mode)' : 'Email failed')
+  const password = String(formData.get('password') ?? '')
+  if (password.length < MIN_PASSWORD || password.length > 200) {
+    redirect(`/admin/orders/${ref}?msg=${encodeURIComponent(`Password must be at least ${MIN_PASSWORD} characters`)}&err=1`)
+  }
+  await setPassword(order.user_id, password)
+  await addEvent(order.id, admin.email, 'access', 'Customer password reset')
+  done(ref, `Password updated — send it to the customer on WhatsApp`)
 }
 
 export async function saveSettings(formData: FormData): Promise<void> {
