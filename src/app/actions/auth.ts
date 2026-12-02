@@ -50,6 +50,12 @@ export async function authenticate(_prev: LoginState, formData: FormData): Promi
   redirect(safeNext(String(formData.get('next') ?? '')) ?? (result.user.role === 'admin' ? '/admin' : '/account'))
 }
 
+/** Lets client components know who is signed in without making every page dynamic. */
+export async function whoami(): Promise<{ name: string; email: string } | null> {
+  const user = await getUser()
+  return user ? { name: user.name, email: user.email } : null
+}
+
 export async function logout(): Promise<void> {
   await endSession()
   redirect('/')

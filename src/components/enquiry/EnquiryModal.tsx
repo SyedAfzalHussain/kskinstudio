@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useTransition } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { submitEnquiry } from '@/app/actions/enquiry'
 import { getLiteProduct } from '@/lib/catalog-lite'
 import { cdnImage, formatMoney, splitTitle } from '@/lib/format'
@@ -12,6 +14,43 @@ import type { EnquiryLine } from './EnquiryProvider'
 const KEY = 'kskin.customer.v1'
 
 type Saved = { name: string; email: string; phone: string }
+
+/** Signed-in quick send: no form, just progress, then the same success panel. */
+export type QuickState = { pending: true } | { result: { ref: string; waUrl: string } } | { error: string }
+
+/** Only reuse a saved phone if it was saved by this same person. */
+export function savedPhone(email: string): string {
+  const saved = readSaved()
+  return saved.email.trim().toLowerCase() === email ? saved.phone : ''
+}
+
+export function forgetCustomer(): void {
+  try {
+    window.localStorage.removeItem(KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Heads-up email to the owner (Web3Forms only works from the browser on its free plan). */
+export function notifyEnquiry(ref: string, name: string, email: string, phone: string, lines: EnquiryLine[]): void {
+  let estimate = 0
+  const items = lines.flatMap((line) => {
+    const product = getLiteProduct(line.handle)
+    const variant = product?.variants.find((v) => v.id === line.variantId)
+    if (!product || !variant) return []
+    estimate += variant.price * line.quantity
+    return [`${splitTitle(product.title).name} × ${line.quantity} — ${formatMoney(variant.price * line.quantity)}`]
+  })
+  notifyOwner(`New enquiry ${ref}`, {
+    Ref: ref,
+    Name: name,
+    Email: email,
+    Phone: phone || '—',
+    Items: items.join('\n'),
+    Estimate: formatMoney(estimate),
+  })
+}
 
 function readSaved(): Saved {
   try {
@@ -25,10 +64,14 @@ function readSaved(): Saved {
 
 export default function EnquiryModal({
   lines,
+  signedInAs,
+  quick,
   onClose,
   onDone,
 }: {
   lines: EnquiryLine[]
+  signedInAs: string | null
+  quick: QuickState | null
   onClose: () => void
   onDone: () => void
 }) {
@@ -36,6 +79,8 @@ export default function EnquiryModal({
   const [error, setError] = useState('')
   const [result, setResult] = useState<{ ref: string; waUrl: string } | null>(null)
   const [pending, startTransition] = useTransition()
+  const pathname = usePathname()
+  const shown = result ?? (quick && 'result' in quick ? quick.result : null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -82,16 +127,13 @@ export default function EnquiryModal({
       if (tab) tab.location.href = res.waUrl
       else window.location.href = res.waUrl
       setResult({ ref: res.ref, waUrl: res.waUrl })
-      notifyOwner(`New enquiry ${res.ref}`, {
-        Ref: res.ref,
-        Name: String(formData.get('name') ?? ''),
-        Email: String(formData.get('email') ?? ''),
-        Phone: String(formData.get('phone') ?? '') || '—',
-        Items: rows
-          .map((r) => `${splitTitle(r.product.title).name} × ${r.line.quantity} — ${formatMoney(r.variant.price * r.line.quantity)}`)
-          .join('\n'),
-        Estimate: formatMoney(estimate),
-      })
+      notifyEnquiry(
+        res.ref,
+        res.name,
+        res.email,
+        String(formData.get('phone') ?? ''),
+        lines,
+      )
       onDone()
     })
   }
@@ -114,21 +156,51 @@ export default function EnquiryModal({
           <CloseIcon className="h-4 w-4" />
         </button>
 
-        {result ? (
+        {quick && 'pending' in quick ? (
+          <div className="py-10 text-center" role="status">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+              <WhatsappIcon className="h-7 w-7" />
+            </div>
+            <p className="t-h4 mt-4">Saving your enquiry…</p>
+            <p className="mt-2 text-sm text-(--color-fg-muted)">WhatsApp will open in a moment.</p>
+          </div>
+        ) : quick && 'error' in quick ? (
+          <div className="py-8 text-center">
+            <p className="t-h4">Couldn&apos;t send your enquiry</p>
+            <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{quick.error}</p>
+            <button type="button" onClick={onClose} className="btn btn--outline mt-6">Close</button>
+          </div>
+        ) : shown ? (
           <div className="py-4 text-center">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600">
               <WhatsappIcon className="h-7 w-7" />
             </div>
-            <h2 className="t-h3 mt-4">Enquiry {result.ref} saved</h2>
+            <h2 className="t-h3 mt-4">Enquiry {shown.ref} saved</h2>
             <p className="mt-2 text-(--color-fg-muted)">
               WhatsApp should have opened with your message. Send it and we&apos;ll confirm the final price and
               availability there.
             </p>
-            <a href={result.waUrl} target="_blank" rel="noreferrer noopener" className="btn btn--primary btn--lg mt-6">
+            <a href={shown.waUrl} target="_blank" rel="noreferrer noopener" className="btn btn--primary btn--lg mt-6">
               Open WhatsApp again
             </a>
             <p className="mt-5 text-sm text-(--color-fg-muted)">
-              Track it any time: create an account with the same email under My account.
+              {signedInAs ? (
+                <>
+                  Track it any time in{' '}
+                  <Link href="/account" onClick={onClose} className="underline">
+                    My orders
+                  </Link>
+                  .
+                </>
+              ) : (
+                <>
+                  To track it, go to{' '}
+                  <Link href="/forgot-password" onClick={onClose} className="underline">
+                    Forgot password
+                  </Link>{' '}
+                  and set a password for this email (or just sign in if you already have one).
+                </>
+              )}
             </p>
             <button type="button" onClick={onClose} className="link-underline mt-4 text-sm font-medium">
               Keep browsing
@@ -173,7 +245,11 @@ export default function EnquiryModal({
                 <span className="mb-1 block text-sm">Email</span>
                 <input name="email" type="email" required defaultValue={saved.email} autoComplete="email" className="field" />
                 <span className="mt-1 block text-xs text-(--color-fg-muted)">
-                  Used to track your enquiry and sign in — no password needed.
+                  Your enquiry is saved under this email. Have an account?{' '}
+                  <Link href={`/login?next=${encodeURIComponent(pathname)}`} onClick={onClose} className="underline">
+                    Sign in first
+                  </Link>
+                  .
                 </span>
               </label>
               <label className="block">

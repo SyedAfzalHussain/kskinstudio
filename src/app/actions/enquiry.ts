@@ -1,7 +1,7 @@
 'use server'
 
 import { getProduct } from '@/lib/catalog'
-import { isEmail, normalizeEmail, upsertUser } from '@/lib/server/auth'
+import { getUser, isEmail, normalizeEmail, upsertUser } from '@/lib/server/auth'
 import { createOrder, type NewItem } from '@/lib/server/orders'
 import { allow } from '@/lib/server/ratelimit'
 import { clientIp, siteOrigin } from '@/lib/server/request'
@@ -18,17 +18,20 @@ export type EnquiryInput = {
 }
 
 export type EnquiryResult =
-  | { ok: true; ref: string; waUrl: string }
-  | { ok: false; error: string }
+  | { ok: true; ref: string; waUrl: string; name: string; email: string }
+  | { ok: false; error: string; needDetails?: boolean }
 
 export async function submitEnquiry(input: EnquiryInput): Promise<EnquiryResult> {
   if (input.website) return { ok: false, error: 'Something went wrong. Please try again.' }
 
-  const name = String(input.name ?? '').trim().slice(0, 80)
-  const email = normalizeEmail(String(input.email ?? ''))
+  // Signed in: the order always belongs to this account, whatever the form says.
+  const me = await getUser()
+  const typedName = String(input.name ?? '').trim().slice(0, 80)
+  const email = me ? me.email : normalizeEmail(String(input.email ?? ''))
+  const name = me ? me.name || typedName || me.email.split('@')[0] : typedName
   const phone = String(input.phone ?? '').trim().slice(0, 30)
-  if (name.length < 2) return { ok: false, error: 'Please enter your name.' }
-  if (!isEmail(email)) return { ok: false, error: 'Please enter a valid email address.' }
+  if (!me && name.length < 2) return { ok: false, error: 'Please enter your name.', needDetails: true }
+  if (!me && !isEmail(email)) return { ok: false, error: 'Please enter a valid email address.', needDetails: true }
   if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 30) {
     return { ok: false, error: 'Your enquiry list is empty.' }
   }
@@ -58,8 +61,8 @@ export async function submitEnquiry(input: EnquiryInput): Promise<EnquiryResult>
     })
   }
 
-  const user = await upsertUser(email, name)
-  const { ref } = await createOrder({ userId: user.id, name, email, phone, items })
+  const userId = me ? me.id : (await upsertUser(email, name)).id
+  const { ref } = await createOrder({ userId, name, email, phone, items })
 
   const origin = await siteOrigin()
   const trackUrl = `${origin}/orders/${ref}`
@@ -71,5 +74,5 @@ export async function submitEnquiry(input: EnquiryInput): Promise<EnquiryResult>
     estimate,
     trackUrl,
   })
-  return { ok: true, ref, waUrl: waLink(await whatsappNumber(), text) }
+  return { ok: true, ref, waUrl: waLink(await whatsappNumber(), text), name, email }
 }
