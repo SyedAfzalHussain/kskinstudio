@@ -1,9 +1,10 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import Link from 'next/link'
 import { authenticate, type LoginState } from '@/app/actions/auth'
 
-export default function LoginForm({ next, forgotHref }: { next?: string; forgotHref: string }) {
+export default function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(authenticate, undefined)
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const register = mode === 'register'
@@ -79,14 +80,17 @@ export default function LoginForm({ next, forgotHref }: { next?: string; forgotH
 
       <p className="mt-4 text-center text-sm text-(--color-fg-muted)">
         {register ? (
-          'Already sent us an enquiry? Use the same email to see it in your account.'
-        ) : (
           <>
-            Forgot your password?{' '}
-            <a href={forgotHref} target="_blank" rel="noreferrer noopener" className="underline">
-              Message us on WhatsApp
-            </a>
+            Already sent us an enquiry?{' '}
+            <Link href="/forgot-password" className="underline">
+              Set a password by email
+            </Link>{' '}
+            to see it here.
           </>
+        ) : (
+          <Link href="/forgot-password" className="underline">
+            Forgot your password?
+          </Link>
         )}
       </p>
     </div>

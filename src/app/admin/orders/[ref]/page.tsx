@@ -6,7 +6,7 @@ import Flash from '@/components/admin/Flash'
 import SubmitButton from '@/components/admin/SubmitButton'
 import { AvailabilityBadge, StatusBadge } from '@/components/ui/StatusBadge'
 import {
-  addCustomItem, addPayment, deletePayment, removeItem, resetCustomerPassword, saveOrder, setStatus,
+  addCustomItem, addPayment, deletePayment, removeItem, saveOrder, setStatus,
 } from '@/app/actions/admin'
 import { requireAdmin } from '@/lib/server/auth'
 import { computeTotals, getOrderBundle } from '@/lib/server/orders'
@@ -224,13 +224,7 @@ export default async function AdminOrderPage({
           </Card>
 
           <Card title="Customer access">
-            <form action={resetCustomerPassword.bind(null, ref)} className="space-y-2">
-              <p className="text-xs text-(--color-fg-muted)">
-                {order.customer_email} signs in with email + password. If they forget it, set a new one here and send it to them on WhatsApp.
-              </p>
-              <input name="password" type="text" required minLength={6} autoComplete="off" placeholder="New password (min 6)" className="field bg-(--color-bg-secondary)" />
-              <SubmitButton className="btn btn--outline btn--sm" pendingLabel="Saving…">Set password</SubmitButton>
-            </form>
+            <p className="text-xs text-(--color-fg-muted)">{order.customer_email} signs in with email + password and can reset it by email.</p>
             <Link href={`/orders/${ref}`} target="_blank" className="link-underline mt-3 inline-block text-xs">Preview customer view →</Link>
           </Card>
 

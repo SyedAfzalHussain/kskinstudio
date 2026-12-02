@@ -3,14 +3,16 @@ import Link from 'next/link'
 import Breadcrumbs from '@/components/ui/Breadcrumbs'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { logout } from '@/app/actions/auth'
+import { ChangePasswordForm } from '@/components/account/PasswordForms'
 import { requireUser } from '@/lib/server/auth'
 import { listOrdersForUser, refOf } from '@/lib/server/orders'
 import { formatMoney } from '@/lib/format'
 
 export const metadata: Metadata = { title: 'My orders', robots: { index: false } }
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const user = await requireUser('/account')
+  const { msg } = await searchParams
   const orders = await listOrdersForUser(user.id)
 
   return (
@@ -32,6 +34,12 @@ export default async function AccountPage() {
           </form>
         </div>
       </div>
+
+      {msg === 'password' ? (
+        <p role="status" className="mt-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Your new password is saved and you&apos;re signed in.
+        </p>
+      ) : null}
 
       {orders.length === 0 ? (
         <div className="py-16 text-center">
@@ -57,6 +65,14 @@ export default async function AccountPage() {
           ))}
         </ul>
       )}
+
+      {user.role !== 'admin' ? (
+        <section className="mt-12 rounded-(--radius-block) border border-(--color-border) p-5">
+          <h2 className="t-h4">Update password</h2>
+          <p className="mt-1 mb-4 text-sm text-(--color-fg-muted)">This signs you out on your other devices.</p>
+          <ChangePasswordForm />
+        </section>
+      ) : null}
     </div>
   )
 }

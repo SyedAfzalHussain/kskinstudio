@@ -10,6 +10,7 @@ export type User = { id: number; email: string; name: string; role: 'customer' |
 
 const COOKIE = 'ks_session'
 const SESSION_DAYS = 30
+const RESET_MINUTES = 30
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 const token = () => randomBytes(32).toString('base64url')
@@ -86,8 +87,9 @@ export async function verifyLogin(email: string, password: string): Promise<Auth
 }
 
 /**
- * Customers who already sent an enquiry have a row with no password yet, so
- * signing up just sets one and their past orders appear.
+ * Customers who only ever enquired already have a row with no password. Anyone
+ * could type their email here, so they set a password through the emailed reset
+ * link instead, which proves the address is theirs.
  */
 export async function registerUser(name: string, email: string, password: string): Promise<AuthResult> {
   const e = normalizeEmail(email)
@@ -97,14 +99,75 @@ export async function registerUser(name: string, email: string, password: string
     await c.execute({ sql: 'SELECT password_hash FROM users WHERE email = ?', args: [e] }),
   )
   if (existing?.password_hash) return { error: 'An account with this email already exists. Sign in instead.' }
+  if (existing) {
+    return { error: 'You already have enquiries with this email. Use "Forgot password?" and we\'ll email you a link to set your password.' }
+  }
   const user = await upsertUser(e, name)
   await setPassword(user.id, password)
   return { user }
 }
 
+/** Also signs the user out everywhere, so an old session can't outlive a password change. */
 export async function setPassword(userId: number, password: string): Promise<void> {
   const c = await db()
-  await c.execute({ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [await hashPassword(password), userId] })
+  await c.batch(
+    [
+      { sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [await hashPassword(password), userId] },
+      { sql: 'DELETE FROM sessions WHERE user_id = ?', args: [userId] },
+    ],
+    'write',
+  )
+}
+
+/** Signed-in "change password": needs the current one. Admin's lives in ADMIN_PASSWORD instead. */
+export async function changePassword(user: User, current: string, next: string): Promise<{ error?: string }> {
+  if (isAdminEmail(user.email)) return { error: 'The admin password is set in Vercel (ADMIN_PASSWORD).' }
+  const check = await verifyLogin(user.email, current)
+  if ('error' in check) return { error: 'Your current password is wrong.' }
+  await setPassword(user.id, next)
+  return {}
+}
+
+/**
+ * Returns the raw token for the emailed link (only its hash is stored), or null
+ * when there's no customer with that email. Customers who only ever enquired
+ * have a row without a password; the link lets them set one, which also proves
+ * the email is theirs.
+ */
+export async function createResetToken(email: string): Promise<string | null> {
+  const e = normalizeEmail(email)
+  if (isAdminEmail(e)) return null
+  const c = await db()
+  const user = firstOf<{ id: number }>(await c.execute({ sql: 'SELECT id FROM users WHERE email = ?', args: [e] }))
+  if (!user) return null
+  const raw = token()
+  await c.execute({
+    sql: 'INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
+    args: [sha256(raw), user.id, addMs(RESET_MINUTES * 60_000)],
+  })
+  return raw
+}
+
+/** Checks a reset token without using it up — for showing the form. */
+export async function resetTokenValid(raw: string): Promise<boolean> {
+  const c = await db()
+  const row = await c.execute({
+    sql: 'SELECT 1 FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?',
+    args: [sha256(raw), nowIso()],
+  })
+  return row.rows.length > 0
+}
+
+/** Single-use. Returns the user id, or null if unknown, expired or already used. */
+export async function consumeResetToken(raw: string): Promise<number | null> {
+  const c = await db()
+  const res = await c.execute({
+    sql: `UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+          RETURNING user_id`,
+    args: [nowIso(), sha256(raw), nowIso()],
+  })
+  const row = res.rows[0]
+  return row ? Number(row.user_id) : null
 }
 
 export async function startSession(userId: number): Promise<void> {

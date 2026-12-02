@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { isEmail, MIN_PASSWORD, normalizeEmail, requireAdmin, setPassword, upsertUser } from '@/lib/server/auth'
+import { isEmail, normalizeEmail, requireAdmin, upsertUser } from '@/lib/server/auth'
 import { db, nowIso } from '@/lib/server/db'
 import {
   addEvent,
@@ -219,19 +219,6 @@ export async function removeItem(ref: string, itemId: number): Promise<void> {
     done(ref, 'Item removed')
   }
   done(ref, items.length <= 1 ? 'An order needs at least one item — reject it instead' : 'Item not found')
-}
-
-/** No email reset on this site: the customer asks on WhatsApp and the admin sets a new password here. */
-export async function resetCustomerPassword(ref: string, formData: FormData): Promise<void> {
-  const admin = await requireAdmin()
-  const { order } = await load(ref)
-  const password = String(formData.get('password') ?? '')
-  if (password.length < MIN_PASSWORD || password.length > 200) {
-    redirect(`/admin/orders/${ref}?msg=${encodeURIComponent(`Password must be at least ${MIN_PASSWORD} characters`)}&err=1`)
-  }
-  await setPassword(order.user_id, password)
-  await addEvent(order.id, admin.email, 'access', 'Customer password reset')
-  done(ref, `Password updated — send it to the customer on WhatsApp`)
 }
 
 export async function saveSettings(formData: FormData): Promise<void> {

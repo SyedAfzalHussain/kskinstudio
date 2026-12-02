@@ -9,7 +9,7 @@ import { SOCIAL_LINKS } from '@/data/navigation'
 
 const DISMISS_KEY = 'kskin.popup.dismissed'
 const SOCIAL_ICONS = [FacebookIcon, InstagramIcon, YoutubeIcon]
-const QUIET_PATHS = /^\/(login|auth|account|orders)(\/|$)/
+const QUIET_PATHS = /^\/(login|forgot-password|reset-password|account|orders)(\/|$)/
 
 export default function NewsletterPopup() {
   const [open, setOpen] = useState(false)

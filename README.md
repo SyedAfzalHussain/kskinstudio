@@ -68,8 +68,10 @@ owner confirms price and availability in the chat. The site records everything:
 
 **Sign-in is email + password, no SMS, no emails sent to customers.** Signing in with
 `ADMIN_EMAIL` + `ADMIN_PASSWORD` opens `/admin`; everyone else creates an account with their own
-password and lands on `/account`, where they only see their own orders. A customer who forgets
-their password asks on WhatsApp; the admin sets a new one on the order page (Customer access).
+password and lands on `/account`, where they only see their own orders and can update their
+password. **Forgot password** emails a one-time reset link (30 min) through SMTP — a Gmail address
+with an App Password is enough. Customers who only enquired set their first password the same way,
+which proves the email is theirs.
 Each new enquiry also emails the owner through Web3Forms (optional).
 
 ```bash
@@ -85,6 +87,7 @@ Sign in at `/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env.local` to o
 | `ADMIN_PASSWORD` | Its password (required) |
 | `NEXT_PUBLIC_SITE_URL` | Public URL for the tracking link in WhatsApp messages |
 | `WHATSAPP_NUMBER` | Default WhatsApp number; Admin → Settings overrides it |
+| `SMTP_USER`, `SMTP_PASS` | Reset emails: a Gmail address + Google App Password (`SMTP_HOST`/`SMTP_PORT` for others) |
 | `NEXT_PUBLIC_WEB3FORMS_KEY` | Optional: email the owner on each new enquiry (web3forms.com access key) |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Database on Vercel — set automatically, see below |
 
