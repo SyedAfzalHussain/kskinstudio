@@ -26,11 +26,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <p className="mt-1 text-(--color-fg-muted)">Signed in as {user.email}</p>
         </div>
         <div className="flex gap-2">
-          {user.role === 'admin' ? (
-            <Link href="/admin" className="btn btn--secondary btn--sm">
-              Admin panel
-            </Link>
-          ) : null}
           <form action={logout}>
             <button className="btn btn--outline btn--sm">Sign out</button>
           </form>
@@ -68,13 +63,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </ul>
       )}
 
-      {user.role !== 'admin' ? (
-        <section className="mt-12 rounded-(--radius-block) border border-(--color-border) p-5">
-          <h2 className="t-h4">Update password</h2>
-          <p className="mt-1 mb-4 text-sm text-(--color-fg-muted)">This signs you out on your other devices.</p>
-          <ChangePasswordForm />
-        </section>
-      ) : null}
+      <section className="mt-12 rounded-(--radius-block) border border-(--color-border) p-5">
+        <h2 className="t-h4">Update password</h2>
+        <p className="mt-1 mb-4 text-sm text-(--color-fg-muted)">This signs you out on your other devices.</p>
+        <ChangePasswordForm />
+      </section>
     </div>
   )
 }
