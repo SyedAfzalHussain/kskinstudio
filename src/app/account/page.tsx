@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { logout } from '@/app/actions/auth'
 import { ChangePasswordForm } from '@/components/account/PasswordForms'
 import { requireUser } from '@/lib/server/auth'
+import { redirect } from 'next/navigation'
 import { listOrdersForUser, refOf } from '@/lib/server/orders'
 import { formatMoney } from '@/lib/format'
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: 'My orders', robots: { index: false }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const user = await requireUser('/account')
+  if (user.role === 'admin') redirect('/admin')
   const { msg } = await searchParams
   const orders = await listOrdersForUser(user.id)
 

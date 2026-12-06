@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     siteName: 'Kskinstudio',
     title: 'Kskinstudio – Korean skin store',
   },
-  icons: { icon: '/favicon.ico' },
+  icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
